@@ -13,6 +13,7 @@ import json
 import secrets
 import calendar
 import uuid
+import bell_calendar
 from datetime import date, datetime, timedelta
 
 from models import db, AppSetting, BellProgram, MediaFile, Stage
@@ -219,7 +220,7 @@ def groups():
         targets = [(g, g.name_ar, g.name_en or g.name_ar) for g in st.grades] or [(None, st.name_ar, st.name_en or st.name_ar)]
         for g, ar, en in targets:
             for wd in st.weekday_list:
-                prog = g.program_for(wd) if g is not None else None
+                prog = bell_calendar.program_for(g, wd) if g is not None else None
                 if prog is not None:
                     key = f'program:{prog.id}'
                     found.setdefault(key, {'key': key, 'kind': 'program', 'ar': prog.name, 'en': prog.title_en,
@@ -468,7 +469,7 @@ def week_rings(cfg=None, only=None, pid='*'):
         for wd in st.weekday_list:
             if st.grades:
                 for g in st.grades:
-                    prog = g.program_for(wd)
+                    prog = bell_calendar.program_for(g, wd)
                     gkey, gname = (f'program:{prog.id}', prog.name) if prog else (f'stage:{st.id}', st.name_ar)
                     day = resolve_grade_day(g, wd)
                     for p in day:

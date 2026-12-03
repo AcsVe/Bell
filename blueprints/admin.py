@@ -7,6 +7,7 @@ from flask import (Blueprint, current_app, flash, redirect, render_template, req
 from models import (db, AppSetting, BellProgram, BellProgramPeriod, Device, Grade,
                     GradeDayProgram, GradePeriodTime, MediaFile, Period, Section, Stage,
                     StageDayPeriodTime, StageWeekday, Teacher, TeacherSection, TeacherStage, stage_en_guess)
+import bell_calendar
 import services
 from services import (WEEK_ORDER, bump_schedule_version, chain_times, default_period_labels,
                       generate_code, minutes_between, parse_duration, rechain_stage,
@@ -409,7 +410,7 @@ def grade_view(grade_id):
         grade_id=g.id, weekday=day)} if day is not None else {}
     resolved = resolve_grade_day(g, day) if day is not None else []
     return render_template('admin/grade.html', g=g, st=st, day=day, overrides=overrides,
-                           program=g.program_for(day) if day is not None else None,
+                           program=bell_calendar.program_for(g, day) if day is not None else None,
                            resolved=resolved, week_order=WEEK_ORDER,
                            wd_names=weekday_names(session.get('lang', 'ar')))
 
@@ -1327,3 +1328,87 @@ def export_all():
         return resp
     name = f'bell-export-{datetime.now().strftime("%Y%m%d-%H%M")}.db'
     return send_file(path, as_attachment=True, download_name=name, mimetype='application/octet-stream')
+
+
+# ── School calendar: date ranges that replace the normal program (bell_calendar.py) ──
+def _calendar_view_rows(items):
+    progs = {str(p.id): p for p in BellProgram.query.all()}
+    grades = {g.id: g for g in Grade.query.all()}
+    rows = []
+    for e in sorted(items, key=lambda e: e['from'], reverse=True):
+        if e['program'] == bell_calendar.OFF:
+            prog_ar = prog_en = None
+        else:
+            p = progs.get(str(e['program']))
+            prog_ar, prog_en = (p.name, p.title_en) if p else ('؟', '?')
+        gl = None if e.get('grades') is None else [grades[i] for i in e['grades'] if i in grades]
+        rows.append({'e': e, 'status': bell_calendar.status(e), 'prog_ar': prog_ar, 'prog_en': prog_en, 'grades': gl})
+    return rows
+
+
+@admin_bp.route('/calendar')
+@login_required
+def calendar_page():
+    items = bell_calendar.entries()
+    edit = next((e for e in items if e['id'] == request.args.get('edit')), None)
+    stages = Stage.query.order_by(Stage.sort_order, Stage.id).all()
+    progs = BellProgram.query.order_by(BellProgram.sort_order, BellProgram.id).all()
+    return render_template('admin/calendar.html', rows=_calendar_view_rows(items), edit=edit, stages=stages,
+                           progs=progs, off=bell_calendar.OFF, count=len(items))
+
+
+@admin_bp.route('/calendar/save', methods=['POST'])
+@login_required
+def calendar_save():
+    items = bell_calendar.entries()
+    name = _form_text('name')
+    d1, d2 = bell_calendar._d(request.form.get('from')), bell_calendar._d(request.form.get('to'))
+    prog = request.form.get('program', '')
+    valid_prog = prog == bell_calendar.OFF or (prog.isdigit() and db.session.get(BellProgram, int(prog)) is not None)
+    grades = None
+    if request.form.get('scope') == 'chosen':
+        ids = {int(i) for i in request.form.getlist('grades') if i.isdigit()}
+        grades = sorted(g.id for g in Grade.query.filter(Grade.id.in_(ids)).all()) if ids else []
+    eid = request.form.get('id', '')
+    back = url_for('admin.calendar_page') + (f'?edit={eid}' if eid else '')
+    if not name or not d1 or not d2 or not valid_prog:
+        flash(_msg('أكمل الاسم والتاريخين والبرنامج', 'Fill in the name, both dates and the program'), 'error')
+        return redirect(back)
+    if d2 < d1:
+        flash(_msg('تاريخ النهاية قبل تاريخ البداية', 'The end date is before the start date'), 'error')
+        return redirect(back)
+    if grades is not None and not grades:
+        flash(_msg('اختر صفاً واحداً على الأقل، أو اختر «كل الصفوف»', 'Choose at least one grade, or “All grades”'), 'error')
+        return redirect(back)
+    entry = {'id': eid or bell_calendar.new_id(), 'name': name, 'from': d1.isoformat(), 'to': d2.isoformat(),
+             'grades': grades, 'program': prog, 'enabled': True}
+    old = next((e for e in items if e['id'] == eid), None)
+    if old:
+        entry['enabled'] = old.get('enabled', True)
+        items[items.index(old)] = entry
+    else:
+        items.append(entry)
+    bell_calendar.save(items)
+    flash(_msg('تم حفظ الفترة في التقويم', 'Saved to the calendar'), 'ok')
+    return redirect(url_for('admin.calendar_page'))
+
+
+@admin_bp.route('/calendar/bulk', methods=['POST'])
+@login_required
+def calendar_bulk():
+    ids = set(request.form.getlist('ids'))
+    action = request.form.get('action', '')
+    items = bell_calendar.entries()
+    chosen = [e for e in items if e['id'] in ids]
+    if not chosen or action not in ('enable', 'disable', 'delete'):
+        flash(_msg('لم يُحدَّد شيء', 'Nothing selected'), 'error')
+        return redirect(url_for('admin.calendar_page'))
+    if action == 'delete':
+        items = [e for e in items if e['id'] not in ids]
+    else:
+        for e in chosen:
+            e['enabled'] = action == 'enable'
+    bell_calendar.save(items)
+    ar, en = BULK_DONE[{'enable': 'activate', 'disable': 'deactivate', 'delete': 'delete'}[action]]
+    flash(_msg(ar.format(n=len(chosen)), en.format(n=len(chosen))), 'ok')
+    return redirect(url_for('admin.calendar_page'))

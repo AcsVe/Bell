@@ -1,0 +1,77 @@
+{% extends 'admin/base.html' %}
+{% block title %}{{ L('تقويم البرامج', 'Program Calendar') }}{% endblock %}
+{% block content %}
+{% set e = edit %}
+<div class="page-head">
+  <h1>{{ L('تقويم البرامج', 'Program Calendar') }} <span class="count">{{ count }}</span></h1>
+</div>
+<p class="hint">{{ L('لكل فترة في التقويم تاريخ بداية ونهاية وبرنامج جرس (أو «بلا جرس»). تتفوق على التوزيع الأسبوعي خلال تواريخها فقط، وبعد انتهائها يعود البرنامج المعتاد تلقائياً. مناسب لرمضان والامتحانات والدوام القصير والرحلات والعطل.',
+  'Each calendar period has a start date, an end date and a bell program (or “No bell”). It overrides the weekly assignment during its dates only, then the usual program returns by itself. For Ramadan, exams, short days, trips and holidays.') }}</p>
+
+<form method="post" action="{{ url_for('admin.calendar_save') }}" class="card" id="cal-form">
+  <h2>{{ L('تعديل الفترة', 'Edit Period') if e else L('فترة جديدة', 'New Period') }}</h2>
+  {% if e %}<input type="hidden" name="id" value="{{ e.id }}">{% endif %}
+  <div class="row">
+    <div><label for="cal-name">{{ L('الاسم', 'Name') }}</label><input id="cal-name" type="text" name="name" value="{{ e.name if e else '' }}" required placeholder="{{ L('مثال: دوام رمضان', 'Example: Ramadan hours') }}"></div>
+    <div class="shrink" style="width:170px"><label for="cal-from">{{ L('من تاريخ', 'From') }}</label><input id="cal-from" type="date" name="from" value="{{ e['from'] if e else '' }}" required></div>
+    <div class="shrink" style="width:170px"><label for="cal-to">{{ L('إلى تاريخ', 'To') }}</label><input id="cal-to" type="date" name="to" value="{{ e.to if e else '' }}" required></div>
+    <div><label for="cal-prog">{{ L('البرنامج', 'Program') }}</label>
+      <select id="cal-prog" name="program" required>
+        <option value="">{{ L('— اختر —', '— Choose —') }}</option>
+        <option value="{{ off }}" {{ 'selected' if e and e.program == off }}>{{ L('بلا جرس (عطلة أو توقف)', 'No bell (holiday or pause)') }}</option>
+        {% for p in progs %}<option value="{{ p.id }}" {{ 'selected' if e and e.program == p.id|string }}>{{ L(p.name, p.title_en) }}</option>{% endfor %}
+      </select></div>
+  </div>
+  <fieldset style="border:0;padding:0;margin:12px 0 0">
+    <legend class="small muted">{{ L('الصفوف', 'Grades') }}</legend>
+    <label style="display:inline-flex;gap:6px;margin-inline-end:16px"><input type="radio" name="scope" value="all" {{ 'checked' if not e or e.grades is none }}> {{ L('كل الصفوف', 'All grades') }}</label>
+    <label style="display:inline-flex;gap:6px"><input type="radio" name="scope" value="chosen" {{ 'checked' if e and e.grades is not none }}> {{ L('صفوف محددة', 'Chosen grades') }}</label>
+    <div id="cal-grades" style="margin-top:8px">
+      {% for st in stages %}{% if st.grades %}
+      <div style="margin:6px 0"><b><bdi>{{ L(st.name_ar, st.name_en or st.name_ar) }}</bdi></b>
+        {% for g in st.grades %}<label style="display:inline-flex;gap:4px;margin-inline-start:12px"><input type="checkbox" name="grades" value="{{ g.id }}" {{ 'checked' if e and e.grades and g.id in e.grades }}> <bdi>{{ L(g.name_ar, g.name_en or g.name_ar) }}</bdi></label>{% endfor %}
+      </div>{% endif %}{% endfor %}
+    </div>
+  </fieldset>
+  <div class="row" style="margin-top:12px">
+    <div class="shrink"><button>{{ L('حفظ', 'Save') }}</button></div>
+    {% if e %}<div class="shrink"><a class="btn ghost" href="{{ url_for('admin.calendar_page') }}">{{ L('إلغاء التعديل', 'Cancel') }}</a></div>{% endif %}
+  </div>
+</form>
+
+<div class="card">
+  <h2>{{ L('الفترات', 'Periods') }}</h2>
+  <form id="bulk-cal" class="bulk-bar" data-bulk="cal" method="post" action="{{ url_for('admin.calendar_bulk') }}">
+    <label class="bulk-sel"><input type="checkbox" class="bulk-all" data-bulk="cal"> {{ L('تحديد الكل', 'Select all') }}</label>
+    <span class="bulk-count" data-bulk="cal">{{ L('لم يُحدَّد شيء', 'Nothing selected') }}</span>
+    <span class="bulk-actions">
+      <button type="submit" name="action" value="enable" class="sm ghost" disabled>{{ L('تفعيل', 'Enable') }}</button>
+      <button type="submit" name="action" value="disable" class="sm ghost" disabled>{{ L('تعطيل', 'Disable') }}</button>
+      <button type="submit" name="action" value="delete" class="sm danger" disabled data-confirm-bulk="{{ L('حذف {n} من الفترات؟', 'Delete {n} period(s)?') }}">{{ L('حذف', 'Delete') }}</button>
+    </span>
+  </form>
+  {% if rows %}
+  {% set st_ar = {'active': 'قائمة الآن', 'upcoming': 'قادمة', 'ended': 'منتهية', 'off': 'معطّلة'} %}
+  {% set st_en = {'active': 'Active now', 'upcoming': 'Upcoming', 'ended': 'Ended', 'off': 'Disabled'} %}
+  <div class="dt-wrap"><table data-table class="resp">
+    <thead><tr><th data-nosort><input type="checkbox" class="bulk-all" data-bulk="cal" aria-label="{{ L('تحديد الكل', 'Select all') }}"></th>
+      <th data-filter="text">{{ L('الاسم', 'Name') }}</th><th data-filter="text">{{ L('التواريخ', 'Dates') }}</th>
+      <th data-filter="select">{{ L('الصفوف', 'Grades') }}</th><th data-filter="select">{{ L('البرنامج', 'Program') }}</th>
+      <th data-filter="select">{{ L('الحالة', 'Status') }}</th><th data-nosort></th></tr></thead>
+    <tbody>
+    {% for r in rows %}{% set x = r.e %}
+    <tr data-row>
+      <td><input type="checkbox" class="bulk-item" data-bulk="cal" name="ids" value="{{ x.id }}" form="bulk-cal" aria-label="{{ L('تحديد', 'Select') }}"></td>
+      <td><b><bdi>{{ x.name }}</bdi></b></td>
+      <td class="small" data-value="{{ x['from'] }}"><span dir="ltr" style="unicode-bidi:isolate">{{ x['from'] }}{% if x.to != x['from'] %} – {{ x.to }}{% endif %}</span></td>
+      <td class="small" data-value="{{ L('كل الصفوف', 'All grades') if r.grades is none else L('صفوف محددة', 'Chosen grades') }}">
+        {% if r.grades is none %}{{ L('كل الصفوف', 'All grades') }}{% else %}{% for g in r.grades %}<span class="chip"><bdi>{{ L(g.name_ar, g.name_en or g.name_ar) }}</bdi></span> {% endfor %}{% endif %}</td>
+      <td data-value="{{ L('بلا جرس', 'No bell') if r.prog_ar is none else L(r.prog_ar, r.prog_en) }}">{% if r.prog_ar is none %}<b>{{ L('بلا جرس', 'No bell') }}</b>{% else %}<bdi>{{ L(r.prog_ar, r.prog_en) }}</bdi>{% endif %}</td>
+      <td data-value="{{ L(st_ar[r.status], st_en[r.status]) }}">{% if r.status == 'active' %}<span class="chip" style="background:#e3f6e8;color:#14632d">{{ L(st_ar[r.status], st_en[r.status]) }}</span>{% else %}<span class="chip">{{ L(st_ar[r.status], st_en[r.status]) }}</span>{% endif %}</td>
+      <td><a class="btn ghost sm" href="{{ url_for('admin.calendar_page', edit=x.id) }}#cal-form">{{ L('تعديل', 'Edit') }}</a></td>
+    </tr>
+    {% endfor %}
+    </tbody></table></div>
+  {% else %}<p class="muted">{{ L('لا توجد فترات بعد — أضف أول فترة من النموذج أعلاه.', 'No periods yet — add the first one with the form above.') }}</p>{% endif %}
+</div>
+{% endblock %}
