@@ -861,9 +861,21 @@ def program_save(program_id):
         flash(_msg('وقت البداية غير صالح', 'Invalid start time'), 'error')
         return redirect(url_for('admin.program_view', program_id=prog.id))
     durs = []
+    running = services.to_minutes(day_start)
     for p in prog.periods:
         pre = f'p{p.id}_'
-        durs.append(parse_duration(request.form.get(pre + 'duration')) or p.duration)
+        dur = parse_duration(request.form.get(pre + 'duration')) or p.duration
+        end = _form_text(pre + 'end')
+        if valid_time(end) and end != p.end_time:        # an end time typed in beats the old duration
+            typed = services.to_minutes(end) - running
+            if not 1 <= typed <= 240:
+                db.session.rollback()
+                flash(_msg('وقت النهاية يجب أن يكون بعد بداية الحصة (وبحد أقصى 240 دقيقة)',
+                           'The end time must be after the start (240 minutes at most)'), 'error')
+                return redirect(url_for('admin.program_view', program_id=prog.id))
+            dur = typed
+        running += dur
+        durs.append(dur)
         p.label_ar = _form_text(pre + 'label_ar') or p.label_ar
         p.label_en = _form_text(pre + 'label_en') or None
         p.kind = 'break' if request.form.get(pre + 'kind') == 'break' else 'class'

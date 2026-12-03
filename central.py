@@ -64,10 +64,10 @@ def config():
     c.setdefault('skip_dates', [])
     c.setdefault('tones', {})
     c.setdefault('off_groups', [])      # timings switched off (no ring at all for them)
-    c.setdefault('off_periods', [])
+    c.setdefault('off_periods', [])     # single periods/breaks switched off: 'pp:<program period id>' / 'sp:<stage period id>'
     c.setdefault('repeats', {})        # {group key: {'class': 1-5, 'break': 1-5}} plays of the tone per ring
     c.setdefault('end_ring', {'enabled': False, 'tone': ''})   # رنّة عند نهاية الحصة الأخيرة لكل برنامج/توقيت
-    c.setdefault('hidden_tones', [])    # built-in tones removed from the library (can be restored)     # single periods/breaks switched off: 'pp:<program period id>' / 'sp:<stage period id>'
+    c.setdefault('hidden_tones', [])    # built-in tones removed from the library (can be restored)
     return c
 
 
