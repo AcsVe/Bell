@@ -157,7 +157,12 @@ def bump_schedule_version():
 
 
 def schedule_version():
-    return int(AppSetting.get('schedule_version', '0') or 0)
+    """The stored counter; while a calendar entry is near it also carries today's date, so devices fetch
+    the new week each day (bell_calendar.token)."""
+    import bell_calendar
+    v = int(AppSetting.get('schedule_version', '0') or 0)
+    tok = bell_calendar.token()
+    return v * 100000 + tok if tok else v
 
 
 def resolve_program(program):
@@ -172,7 +177,11 @@ def resolve_grade_day(grade, weekday):
     """The periods of one grade on one weekday, with the effective times.
     Priority: bell program assigned to the grade for that day → grade time
     override → stage day override → stage default."""
-    program = grade.program_for(weekday)
+    import bell_calendar
+    hit = bell_calendar.match(grade, weekday)
+    if hit and hit['program'] == bell_calendar.OFF:
+        return []                                       # the calendar switches the bell off for these dates
+    program = bell_calendar.program_for(grade, weekday)
     if program is not None:
         return resolve_program(program)
     stage = grade.stage

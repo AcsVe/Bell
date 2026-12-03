@@ -45,7 +45,7 @@ def start(data):
 started = {d: start(d) for d in PORTS}
 PAGES = ['/admin/', '/admin/stages/{stage}', '/admin/grades/{grade}', '/admin/sections/{section}', '/admin/teachers',
          '/admin/teachers/{teacher}', '/admin/codes', '/admin/programs', '/admin/programs/{program}',
-         '/admin/programs/assign', '/admin/central', '/admin/central/device', '/admin/settings', '/admin/system']
+         '/admin/programs/assign', '/admin/calendar', '/admin/central', '/admin/central/device', '/admin/settings', '/admin/system']
 PUBLIC = ['/admin/login', '/login']
 
 AUDIT_JS = r"""(args) => {

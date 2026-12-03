@@ -14,7 +14,7 @@
 </div>
 
 <div class="card" id="periods">
-  <p class="hint">{{ L('الحصص متتالية: غيّر المدة (بالدقائق) أو بداية الدوام ثم «حفظ»، والتوقيتات تُعاد تلقائياً.', 'Back-to-back: change a duration (minutes) or the day start, then Save; times are recomputed.') }}</p>
+  <p class="hint">{{ L('الحصص متتالية: غيّر بداية الدوام، أو وقت نهاية أي سطر، أو مدته بالدقائق ثم «حفظ»؛ وتتحرك الأسطر التالية تلقائياً.', 'Back-to-back: change the day start, any row’s end time or its minutes, then Save; the rows after it move automatically.') }}</p>
   <form method="post" action="{{ url_for('admin.program_save', program_id=prog.id) }}">
     <div class="row" style="margin-bottom:10px">
       <div><label>{{ L('اسم البرنامج', 'Program name') }}</label><input type="text" name="name" value="{{ prog.name }}" required></div>
@@ -28,7 +28,7 @@
       {% for p in prog.periods %}{% if p.kind == 'class' %}{% set ns.i = ns.i + 1 %}{% endif %}
       <div class="prow {{ 'break' if p.kind == 'break' }}">
         <span class="num">{{ '☕' if p.kind == 'break' else ns.i }}</span>
-        <span class="tm" dir="ltr">{{ p.start_time }} – {{ p.end_time }}</span>
+        <span class="tm" dir="ltr">{{ p.start_time }} – <input type="time" name="p{{ p.id }}_end" value="{{ p.end_time }}" aria-label="{{ L('وقت النهاية', 'End time') }}"></span>
         <span class="lab"><input type="text" name="p{{ p.id }}_label_ar" value="{{ p.label_ar }}" aria-label="{{ L('التسمية', 'Label') }}"></span>
         <span class="en"><input lang="en" type="text" name="p{{ p.id }}_label_en" value="{{ p.label_en or '' }}" placeholder="English" aria-label="{{ L('التسمية بالإنجليزية', 'English label') }}"></span>
         <span class="kind"><select name="p{{ p.id }}_kind"><option value="class" {{ 'selected' if p.kind=='class' }}>{{ L('حصة', 'Period') }}</option><option value="break" {{ 'selected' if p.kind=='break' }}>{{ L('استراحة', 'Break') }}</option></select></span>
