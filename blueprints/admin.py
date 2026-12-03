@@ -1338,6 +1338,8 @@ def _calendar_view_rows(items):
     for e in sorted(items, key=lambda e: e['from'], reverse=True):
         if e['program'] == bell_calendar.OFF:
             prog_ar = prog_en = None
+        elif e['program'] == bell_calendar.KEEP:
+            prog_ar, prog_en = 'البرنامج المعتاد', 'Usual program'
         else:
             p = progs.get(str(e['program']))
             prog_ar, prog_en = (p.name, p.title_en) if p else ('؟', '?')
@@ -1364,7 +1366,7 @@ def calendar_save():
     name = _form_text('name')
     d1, d2 = bell_calendar._d(request.form.get('from')), bell_calendar._d(request.form.get('to'))
     prog = request.form.get('program', '')
-    valid_prog = prog == bell_calendar.OFF or (prog.isdigit() and db.session.get(BellProgram, int(prog)) is not None)
+    valid_prog = prog in (bell_calendar.OFF, bell_calendar.KEEP) or (prog.isdigit() and db.session.get(BellProgram, int(prog)) is not None)
     grades = None
     if request.form.get('scope') == 'chosen':
         ids = {int(i) for i in request.form.getlist('grades') if i.isdigit()}
@@ -1380,7 +1382,13 @@ def calendar_save():
     if grades is not None and not grades:
         flash(_msg('اختر صفاً واحداً على الأقل، أو اختر «كل الصفوف»', 'Choose at least one grade, or “All grades”'), 'error')
         return redirect(back)
-    entry = {'id': eid or bell_calendar.new_id(), 'name': name, 'from': d1.isoformat(), 'to': d2.isoformat(),
+    offs = sorted({int(n) for n in re.findall(r'\d+', request.form.get('off_periods', '').translate(
+        str.maketrans('٠١٢٣٤٥٦٧٨٩', '0123456789'))) if 1 <= int(n) <= 30})
+    off_breaks = bool(request.form.get('off_breaks'))
+    if prog == bell_calendar.KEEP and not offs and not off_breaks:
+        flash(_msg('اكتب أرقام الحصص المعطّلة، أو اختر برنامجاً', 'Enter the periods to switch off, or choose a program'), 'error')
+        return redirect(back)
+    entry = {'id': eid or bell_calendar.new_id(), 'off_periods': offs, 'off_breaks': off_breaks, 'name': name, 'from': d1.isoformat(), 'to': d2.isoformat(),
              'grades': grades, 'program': prog, 'enabled': True}
     old = next((e for e in items if e['id'] == eid), None)
     if old:

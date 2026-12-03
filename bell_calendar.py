@@ -8,7 +8,8 @@ on (today … today + 6) and applies the matching entry, so no device needs an u
 every day while an entry is near, so devices fetch the new week as soon as the dates move.
 
 app_settings key ``bell_calendar`` = [{id, name, from, to, grades: null (= all) | [grade ids],
-                                       program: <program id> | 'none', enabled}]
+                                       program: <program id> | 'none' | 'keep', enabled,
+                                       off_periods: [class numbers 1, 2…] , off_breaks: bool}]
 """
 import json
 import uuid
@@ -18,6 +19,7 @@ from datetime import date, timedelta
 from models import AppSetting
 
 OFF = 'none'      # «no bell» in the program field
+KEEP = 'keep'     # «keep the usual program» (the entry only switches off some periods)
 
 
 def _d(v):
@@ -73,7 +75,7 @@ def program_for(grade, weekday, today=None):
     """The program ruling a grade on a weekday: the calendar's, else the weekly assignment (None = no program)."""
     from models import BellProgram, db
     hit = match(grade, weekday, today)
-    if hit and hit['program'] != OFF:
+    if hit and hit['program'] not in (OFF, KEEP):
         prog = db.session.get(BellProgram, int(hit['program']))
         if prog is not None:
             return prog
@@ -99,3 +101,21 @@ def status(entry, today=None):
     if _d(entry['from']) > today:
         return 'upcoming'
     return 'active'
+
+
+def skip_periods(day, hit):
+    """The day's rows without the periods (and breaks) the entry switches off. Class numbers count classes only,
+    the way the program page numbers them."""
+    if not hit or not (hit.get('off_periods') or hit.get('off_breaks')):
+        return day
+    off = {int(n) for n in hit.get('off_periods') or []}
+    out, cls = [], 0
+    for p in day:
+        if p['kind'] == 'break':
+            if not hit.get('off_breaks'):
+                out.append(p)
+            continue
+        cls += 1
+        if cls not in off:
+            out.append(p)
+    return out

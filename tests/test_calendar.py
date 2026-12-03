@@ -117,3 +117,23 @@ def test_program_row_end_time_sets_the_duration(env):
 def db_first(pid):
     from models import BellProgram, db
     return db.session.get(BellProgram, pid).periods[0]
+
+
+def test_switch_off_single_periods_keeps_the_usual_program(env):
+    app, admin = env
+    import services
+    with app.app_context():
+        g, wd, normal = _grade_and_wd(app)
+        full = services.resolve_grade_day(g, wd)
+        classes = [p for p in full if p['kind'] == 'class']
+        assert len(classes) >= 2
+    _add(admin, program='keep', off_periods='2')
+    with app.app_context():
+        g, wd, normal = _grade_and_wd(app)
+        day = services.resolve_grade_day(g, wd)
+        assert len([p for p in day if p['kind'] == 'class']) == len(classes) - 1
+        assert classes[1]['start'] not in [p['start'] for p in day]
+        assert classes[0]['start'] in [p['start'] for p in day]
+        assert len(day) < len(full)
+    r = _add(admin, program='keep')                       # nothing to switch off: refused
+    assert 'اكتب أرقام' in r.get_data(as_text=True)
