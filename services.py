@@ -174,13 +174,18 @@ def resolve_program(program):
 
 
 def resolve_grade_day(grade, weekday):
-    """The periods of one grade on one weekday, with the effective times.
-    Priority: bell program assigned to the grade for that day → grade time
-    override → stage day override → stage default."""
     import bell_calendar
     hit = bell_calendar.match(grade, weekday)
     if hit and hit['program'] == bell_calendar.OFF:
         return []                                       # the calendar switches the bell off for these dates
+    return bell_calendar.skip_periods(_resolve_grade_day(grade, weekday, hit), hit)
+
+
+def _resolve_grade_day(grade, weekday, hit):
+    import bell_calendar
+    """The periods of one grade on one weekday, with the effective times.
+    Priority: bell program assigned to the grade for that day → grade time
+    override → stage day override → stage default."""
     program = bell_calendar.program_for(grade, weekday)
     if program is not None:
         return resolve_program(program)

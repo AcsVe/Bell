@@ -18,9 +18,15 @@
     <div><label for="cal-prog">{{ L('البرنامج', 'Program') }}</label>
       <select id="cal-prog" name="program" required>
         <option value="">{{ L('— اختر —', '— Choose —') }}</option>
+        <option value="keep" {{ 'selected' if e and e.program == 'keep' }}>{{ L('البرنامج المعتاد (مع تعطيل حصص فقط)', 'Usual program (only switch periods off)') }}</option>
         <option value="{{ off }}" {{ 'selected' if e and e.program == off }}>{{ L('بلا جرس (عطلة أو توقف)', 'No bell (holiday or pause)') }}</option>
         {% for p in progs %}<option value="{{ p.id }}" {{ 'selected' if e and e.program == p.id|string }}>{{ L(p.name, p.title_en) }}</option>{% endfor %}
       </select></div>
+  </div>
+  <div class="row" style="margin-top:10px">
+    <div><label for="cal-off">{{ L('حصص معطّلة (اختياري)', 'Periods switched off (optional)') }}</label>
+      <input id="cal-off" type="text" name="off_periods" value="{{ e.off_periods|join(', ') if e and e.off_periods else '' }}" dir="ltr" placeholder="{{ L('أرقام الحصص مثل: 4, 5', 'Period numbers, e.g. 4, 5') }}"></div>
+    <div class="shrink"><label style="display:inline-flex;gap:6px;margin-top:26px"><input type="checkbox" name="off_breaks" value="1" {{ 'checked' if e and e.off_breaks }}> {{ L('تعطيل الاستراحات أيضاً', 'Also switch breaks off') }}</label></div>
   </div>
   <fieldset style="border:0;padding:0;margin:12px 0 0">
     <legend class="small muted">{{ L('الصفوف', 'Grades') }}</legend>
@@ -66,7 +72,7 @@
       <td class="small" data-value="{{ x['from'] }}"><span dir="ltr" style="unicode-bidi:isolate">{{ x['from'] }}{% if x.to != x['from'] %} – {{ x.to }}{% endif %}</span></td>
       <td class="small" data-value="{{ L('كل الصفوف', 'All grades') if r.grades is none else L('صفوف محددة', 'Chosen grades') }}">
         {% if r.grades is none %}{{ L('كل الصفوف', 'All grades') }}{% else %}{% for g in r.grades %}<span class="chip"><bdi>{{ L(g.name_ar, g.name_en or g.name_ar) }}</bdi></span> {% endfor %}{% endif %}</td>
-      <td data-value="{{ L('بلا جرس', 'No bell') if r.prog_ar is none else L(r.prog_ar, r.prog_en) }}">{% if r.prog_ar is none %}<b>{{ L('بلا جرس', 'No bell') }}</b>{% else %}<bdi>{{ L(r.prog_ar, r.prog_en) }}</bdi>{% endif %}</td>
+      <td data-value="{{ L('بلا جرس', 'No bell') if r.prog_ar is none else L(r.prog_ar, r.prog_en) }}">{% if r.prog_ar is none %}<b>{{ L('بلا جرس', 'No bell') }}</b>{% else %}<bdi>{{ L(r.prog_ar, r.prog_en) }}</bdi>{% endif %}{% if x.off_periods or x.off_breaks %}<div class="small muted">{{ L('معطّل:', 'Off:') }} {% if x.off_periods %}{{ L('الحصص', 'periods') }} <span dir="ltr">{{ x.off_periods|join(', ') }}</span>{% endif %}{% if x.off_breaks %} {{ L('والاستراحات', '+ breaks') }}{% endif %}</div>{% endif %}</td>
       <td data-value="{{ L(st_ar[r.status], st_en[r.status]) }}">{% if r.status == 'active' %}<span class="chip" style="background:#e3f6e8;color:#14632d">{{ L(st_ar[r.status], st_en[r.status]) }}</span>{% else %}<span class="chip">{{ L(st_ar[r.status], st_en[r.status]) }}</span>{% endif %}</td>
       <td><a class="btn ghost sm" href="{{ url_for('admin.calendar_page', edit=x.id) }}#cal-form">{{ L('تعديل', 'Edit') }}</a></td>
     </tr>
