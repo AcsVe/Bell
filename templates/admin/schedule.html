@@ -1,0 +1,220 @@
+{% extends 'admin/base.html' %}
+{% block title %}{{ L('الجدول', 'Schedule') }}{% endblock %}
+{% block content %}
+{% macro dayset(days) %}{% if days|length == 7 %}{{ L('كل الأيام', 'Every day') }}{% else %}{% for d in days %}<span class="chip">{{ wd_names[d] }}</span>{% endfor %}{% endif %}{% endmacro %}
+<div class="page-head"><h1>{{ L('الجدول', 'Schedule') }}</h1></div>
+<p class="hint">{{ L('متى يرنّ الجرس؟ أضف جرساً في وقت محدد، أو جدولاً مؤقتاً لعدة أيام (رمضان، الامتحانات)، أو عطلة. تبقى أجهزة الجرس تعمل دون أي تحديث.',
+  'When does the bell ring? Add a ring at a set time, a temporary schedule for several days (Ramadan, exams), or a day off. The bell devices keep working with no update.') }}</p>
+
+<div class="sch-bar">
+  <button type="button" data-open="ring-dlg">+ {{ L('إضافة جرس', 'Add a ring') }}</button>
+  <button type="button" data-open="cal-dlg">+ {{ L('جدول لعدة أيام (رمضان / امتحانات)', 'Schedule for several days (Ramadan / exams)') }}</button>
+  <button type="button" class="ghost" data-open="off-dlg">{{ L('عطلة / بلا جرس', 'Day off / no bell') }}</button>
+</div>
+
+{% for e in cal_active %}
+<div class="sch-now"><b>{{ L('يعمل الآن:', 'Running now:') }}</b> <bdi>{{ e.name }}</bdi> — <span dir="ltr">{{ e['from'] }} → {{ e.to }}</span> {{ L('ويحل محل الجدول المعتاد في تواريخه.', 'and replaces the usual schedule on those dates.') }}</div>
+{% endfor %}
+
+<nav class="tabbar" data-tabs>
+  <a href="#usual" data-tab="usual"><i class="fa-solid fa-bell" aria-hidden="true"></i> {{ L('الجدول المعتاد', 'Usual schedule') }}<span class="count">{{ custom|length + derived|length }}</span></a>
+  <a href="#special" data-tab="special"><i class="fa-solid fa-calendar-days" aria-hidden="true"></i> {{ L('جداول مؤقتة', 'Temporary schedules') }}<span class="count">{{ cal_rows|length }}</span></a>
+  <a href="#offs" data-tab="offs"><i class="fa-solid fa-calendar-xmark" aria-hidden="true"></i> {{ L('العطل', 'Days off') }}<span class="count">{{ off_events|length }}</span></a>
+</nav>
+
+<section class="tabpane" data-pane="usual">
+<div class="card">
+  <h2>{{ L('أجراس بوقت محدد', 'Rings at set times') }}</h2>
+  <form id="bulk-custom" class="bulk-bar" data-bulk="custom" method="post" action="{{ url_for('central.custom_bulk') }}">
+    <input type="hidden" name="next" value="/admin/schedule#usual">
+    <label class="bulk-sel"><input type="checkbox" class="bulk-all" data-bulk="custom"> {{ L('تحديد الكل', 'Select all') }}</label>
+    <span class="bulk-count" data-bulk="custom">{{ L('لم يُحدَّد شيء', 'Nothing selected') }}</span>
+    <span class="bulk-actions">
+      <button type="submit" name="action" value="enable" class="sm ghost" disabled>{{ L('تفعيل', 'Enable') }}</button>
+      <button type="submit" name="action" value="disable" class="sm ghost" disabled>{{ L('تعطيل', 'Disable') }}</button>
+      <button type="submit" name="action" value="delete" class="sm danger" disabled data-confirm-bulk="{{ L('حذف {n} من الأجراس؟', 'Delete {n} ring(s)?') }}">{{ L('حذف', 'Delete') }}</button>
+    </span>
+  </form>
+  {% if custom %}
+  <div class="dt-wrap"><table data-table class="resp">
+    <thead><tr><th data-nosort><input type="checkbox" class="bulk-all" data-bulk="custom" aria-label="{{ L('تحديد الكل', 'Select all') }}"></th>
+      <th data-filter="text">{{ L('الوقت', 'Time') }}</th><th data-filter="text">{{ L('الاسم', 'Name') }}</th>
+      <th data-filter="select">{{ L('الأيام', 'Days') }}</th><th data-filter="select">{{ L('النغمة', 'Tone') }}</th>
+      <th data-filter="select">{{ L('الحالة', 'Status') }}</th><th data-nosort></th></tr></thead>
+    <tbody>
+    {% for c in custom %}
+    <tr data-row>
+      <td><input type="checkbox" class="bulk-item" data-bulk="custom" name="ids" value="{{ c.id }}" form="bulk-custom" aria-label="{{ L('تحديد', 'Select') }}"></td>
+      <td data-value="{{ c.t }}"><b><span dir="ltr">{{ c.t }}</span></b></td>
+      <td><bdi>{{ c.name }}</bdi></td>
+      <td class="small" data-value="{{ c.days|length }}">{{ dayset(c.days) }}</td>
+      <td class="small" data-value="{{ tone_name(c.tone) }}">{{ tone_name(c.tone) }}{% if c.repeat and c.repeat > 1 %} ×{{ c.repeat }}{% endif %}</td>
+      <td data-value="{{ L('مفعّل', 'On') if c.enabled else L('معطّل', 'Off') }}">{{ L('مفعّل', 'On') if c.enabled else L('معطّل', 'Off') }}</td>
+      <td><button type="button" class="ghost sm" data-edit-ring='{{ c|tojson }}'>{{ L('تعديل', 'Edit') }}</button></td>
+    </tr>
+    {% endfor %}
+    </tbody></table></div>
+  {% else %}<p class="muted">{{ L('لا توجد أجراس بوقت محدد بعد — اضغط «إضافة جرس».', 'No rings at set times yet — press “Add a ring”.') }}</p>{% endif %}
+</div>
+
+<div class="card">
+  <h2>{{ L('من برامج الجرس (الحصص والاستراحات)', 'From the bell programs (periods and breaks)') }}</h2>
+  <p class="small muted">{{ L('هذه الأجراس تُحسب من برامج الجرس والتوزيع على الصفوف، وتُعدَّل من', 'These rings come from the bell programs and their grade assignments; edit them in') }} <a href="{{ url_for('admin.programs') }}">{{ L('برامج الجرس', 'Bell Programs') }}</a>.</p>
+  {% if derived %}
+  <div class="dt-wrap"><table data-table class="resp">
+    <thead><tr><th data-filter="text">{{ L('الوقت', 'Time') }}</th><th data-filter="text">{{ L('الاسم', 'Name') }}</th>
+      <th data-filter="select">{{ L('الأيام', 'Days') }}</th><th data-filter="select">{{ L('لمن', 'For') }}</th><th data-filter="select">{{ L('النغمة', 'Tone') }}</th></tr></thead>
+    <tbody>
+    {% for r in derived %}
+    <tr data-row>
+      <td data-value="{{ r.t }}"><b><span dir="ltr">{{ r.t }}</span></b></td>
+      <td><bdi>{{ tr(r.label) }}</bdi></td>
+      <td class="small" data-value="{{ r.days|length }}">{{ dayset(r.days) }}</td>
+      <td class="small" data-value="{{ r.groups|join(' ') }}">{% for g in r.groups %}<span class="chip"><bdi>{{ tr(g) }}</bdi></span>{% endfor %}</td>
+      <td class="small" data-value="{{ tone_name(r.tone) }}">{{ tone_name(r.tone) }}</td>
+    </tr>
+    {% endfor %}
+    </tbody></table></div>
+  {% else %}<p class="muted">{{ L('لا توجد أجراس من البرامج.', 'No rings from the programs.') }}</p>{% endif %}
+</div>
+</section>
+
+<section class="tabpane" data-pane="special">
+<div class="card">
+  <p class="small muted">{{ L('لكل جدول مؤقت تاريخ بداية ونهاية وبرنامج جرس (أو «بلا جرس»)، ينتهي تلقائياً ويعود المعتاد. لإنشاء برنامج جديد أو تعديل أوقات برنامج:', 'Each temporary schedule has a start and end date and a bell program (or “No bell”); it ends by itself and the usual one returns. To create a program or edit a program’s times:') }} <a href="{{ url_for('admin.programs') }}">{{ L('برامج الجرس', 'Bell Programs') }}</a>.</p>
+  <form id="bulk-cal" class="bulk-bar" data-bulk="cal" method="post" action="{{ url_for('admin.calendar_bulk') }}">
+    <input type="hidden" name="next" value="/admin/schedule#special">
+    <label class="bulk-sel"><input type="checkbox" class="bulk-all" data-bulk="cal"> {{ L('تحديد الكل', 'Select all') }}</label>
+    <span class="bulk-count" data-bulk="cal">{{ L('لم يُحدَّد شيء', 'Nothing selected') }}</span>
+    <span class="bulk-actions">
+      <button type="submit" name="action" value="enable" class="sm ghost" disabled>{{ L('تفعيل', 'Enable') }}</button>
+      <button type="submit" name="action" value="disable" class="sm ghost" disabled>{{ L('تعطيل', 'Disable') }}</button>
+      <button type="submit" name="action" value="delete" class="sm danger" disabled data-confirm-bulk="{{ L('حذف {n} من الجداول؟', 'Delete {n} schedule(s)?') }}">{{ L('حذف', 'Delete') }}</button>
+    </span>
+  </form>
+  {% if cal_rows %}
+  {% set st_ar = {'active': 'يعمل الآن', 'upcoming': 'قادم', 'ended': 'منتهٍ', 'off': 'معطّل'} %}
+  {% set st_en = {'active': 'Running now', 'upcoming': 'Upcoming', 'ended': 'Ended', 'off': 'Disabled'} %}
+  <div class="dt-wrap"><table data-table class="resp">
+    <thead><tr><th data-nosort><input type="checkbox" class="bulk-all" data-bulk="cal" aria-label="{{ L('تحديد الكل', 'Select all') }}"></th>
+      <th data-filter="text">{{ L('الاسم', 'Name') }}</th><th data-filter="text">{{ L('التواريخ', 'Dates') }}</th>
+      <th data-filter="select">{{ L('الصفوف', 'Grades') }}</th><th data-filter="select">{{ L('البرنامج', 'Program') }}</th>
+      <th data-filter="select">{{ L('الحالة', 'Status') }}</th><th data-nosort></th></tr></thead>
+    <tbody>
+    {% for r in cal_rows %}{% set x = r.e %}
+    <tr data-row>
+      <td><input type="checkbox" class="bulk-item" data-bulk="cal" name="ids" value="{{ x.id }}" form="bulk-cal" aria-label="{{ L('تحديد', 'Select') }}"></td>
+      <td><b><bdi>{{ x.name }}</bdi></b></td>
+      <td class="small" data-value="{{ x['from'] }}"><span dir="ltr" style="unicode-bidi:isolate">{{ x['from'] }}{% if x.to != x['from'] %} – {{ x.to }}{% endif %}</span></td>
+      <td class="small" data-value="{{ L('كل الصفوف', 'All grades') if r.grades is none else L('صفوف محددة', 'Chosen grades') }}">{% if r.grades is none %}{{ L('كل الصفوف', 'All grades') }}{% else %}{% for g in r.grades %}<span class="chip"><bdi>{{ L(g.name_ar, g.name_en or g.name_ar) }}</bdi></span>{% endfor %}{% endif %}</td>
+      <td data-value="{{ L('بلا جرس', 'No bell') if r.prog_ar is none else L(r.prog_ar, r.prog_en) }}">{% if r.prog_ar is none %}<b>{{ L('بلا جرس', 'No bell') }}</b>{% else %}<bdi>{{ L(r.prog_ar, r.prog_en) }}</bdi>{% endif %}{% if x.off_periods or x.off_breaks %}<div class="small muted">{{ L('معطّل:', 'Off:') }} {% if x.off_periods %}{{ L('الحصص', 'periods') }} <span dir="ltr">{{ x.off_periods|join(', ') }}</span>{% endif %}{% if x.off_breaks %} {{ L('والاستراحات', '+ breaks') }}{% endif %}</div>{% endif %}</td>
+      <td data-value="{{ L(st_ar[r.status], st_en[r.status]) }}"><span class="chip{{ ' sch-on' if r.status == 'active' }}">{{ L(st_ar[r.status], st_en[r.status]) }}</span></td>
+      <td><button type="button" class="ghost sm" data-edit-cal='{{ x|tojson }}'>{{ L('تعديل', 'Edit') }}</button></td>
+    </tr>
+    {% endfor %}
+    </tbody></table></div>
+  {% else %}<p class="muted">{{ L('لا توجد جداول مؤقتة — اضغط «جدول لعدة أيام».', 'No temporary schedules — press “Schedule for several days”.') }}</p>{% endif %}
+</div>
+</section>
+
+<section class="tabpane" data-pane="offs">
+<div class="card">
+  <form id="bulk-off" class="bulk-bar" data-bulk="off" method="post" action="{{ url_for('central.off_bulk') }}">
+    <input type="hidden" name="next" value="/admin/schedule#offs">
+    <label class="bulk-sel"><input type="checkbox" class="bulk-all" data-bulk="off"> {{ L('تحديد الكل', 'Select all') }}</label>
+    <span class="bulk-count" data-bulk="off">{{ L('لم يُحدَّد شيء', 'Nothing selected') }}</span>
+    <span class="bulk-actions">
+      <button type="submit" name="action" value="enable" class="sm ghost" disabled>{{ L('تفعيل', 'Enable') }}</button>
+      <button type="submit" name="action" value="disable" class="sm ghost" disabled>{{ L('تعطيل', 'Disable') }}</button>
+      <button type="submit" name="action" value="delete" class="sm danger" disabled data-confirm-bulk="{{ L('حذف {n} من العطل؟', 'Delete {n} day(s) off?') }}">{{ L('حذف', 'Delete') }}</button>
+    </span>
+  </form>
+  {% if off_events %}
+  <div class="dt-wrap"><table data-table class="resp">
+    <thead><tr><th data-nosort><input type="checkbox" class="bulk-all" data-bulk="off" aria-label="{{ L('تحديد الكل', 'Select all') }}"></th>
+      <th data-filter="text">{{ L('الاسم', 'Name') }}</th><th data-filter="text">{{ L('التواريخ', 'Dates') }}</th>
+      <th data-filter="select">{{ L('الحالة', 'Status') }}</th><th data-nosort></th></tr></thead>
+    <tbody>
+    {% for e in off_events %}
+    <tr data-row>
+      <td><input type="checkbox" class="bulk-item" data-bulk="off" name="ids" value="{{ e.id }}" form="bulk-off" aria-label="{{ L('تحديد', 'Select') }}"></td>
+      <td><b><bdi>{{ e.name }}</bdi></b></td>
+      <td class="small" data-value="{{ e['from'] or (e.dates[0] if e.dates else '') }}"><span dir="ltr" style="unicode-bidi:isolate">{% if e.kind == 'range' %}{{ e['from'] }}{% if e.to and e.to != e['from'] %} – {{ e.to }}{% endif %}{% else %}{{ e.dates|join(', ') }}{% endif %}</span></td>
+      <td data-value="{{ L('مفعّل', 'On') if e.enabled else L('معطّل', 'Off') }}">{{ L('مفعّل', 'On') if e.enabled else L('معطّل', 'Off') }}</td>
+      <td>{% if e.kind == 'range' and e.repeat == 'none' %}<button type="button" class="ghost sm" data-edit-off='{{ e|tojson }}'>{{ L('تعديل', 'Edit') }}</button>{% else %}<a class="btn ghost sm" href="{{ url_for('central.page') }}#off-tab">{{ L('تعديل متقدم', 'Advanced edit') }}</a>{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody></table></div>
+  {% else %}<p class="muted">{{ L('لا توجد عطل — اضغط «عطلة / بلا جرس».', 'No days off — press “Day off / no bell”.') }}</p>{% endif %}
+</div>
+</section>
+
+{# ── ring dialog ── #}
+<dialog id="ring-dlg" class="sch-dlg"><form method="post" action="{{ url_for('central.custom_add') }}" data-add="{{ url_for('central.custom_add') }}" data-save="{{ url_for('central.custom_save', cid='__ID__') }}">
+  <input type="hidden" name="next" value="/admin/schedule#usual">
+  <h2 data-title data-add-t="{{ L('إضافة جرس', 'Add a ring') }}" data-edit-t="{{ L('تعديل الجرس', 'Edit the ring') }}">{{ L('إضافة جرس', 'Add a ring') }}</h2>
+  <div class="row">
+    <div><label for="r-name">{{ L('الاسم', 'Name') }}</label><input id="r-name" type="text" name="name" maxlength="60" placeholder="{{ L('مثلاً: طابور الصباح', 'e.g. Morning line-up') }}" required></div>
+    <div class="shrink" style="width:130px"><label for="r-t">{{ L('الوقت', 'Time') }}</label><input id="r-t" type="time" name="t" required></div>
+  </div>
+  <div class="row">
+    <div><label for="r-tone">{{ L('النغمة', 'Tone') }}</label><select id="r-tone" name="tone">{% for k, name, url in lib %}<option value="{{ k }}">{{ name }}</option>{% endfor %}</select></div>
+    <div class="shrink" style="width:120px"><label for="r-rep">{{ L('التكرار', 'Repeat') }}</label><select id="r-rep" name="repeat">{% for n in range(1, 6) %}<option value="{{ n }}">{{ n }}</option>{% endfor %}</select></div>
+  </div>
+  <div class="sch-days"><b class="small">{{ L('الأيام:', 'Days:') }}</b>
+    {% for wd in week_order %}<label><input type="checkbox" name="days" value="{{ wd }}" {{ 'checked' if wd not in [4, 5] }}> {{ wd_names[wd] }}</label>{% endfor %}</div>
+  {% if devices|length > 1 %}
+  <div class="sch-days"><b class="small">{{ L('على:', 'On:') }}</b>
+    <label><input type="checkbox" name="all_devices" value="1" checked> <b>{{ L('كل الأجهزة', 'All devices') }}</b></label>
+    {% for d in devices %}<label><input type="checkbox" name="devices" value="{{ d.id }}" checked> <bdi>{{ d.name }}</bdi></label>{% endfor %}</div>
+  {% endif %}
+  <label class="sch-days"><input type="checkbox" name="enabled" value="1" checked> {{ L('مفعّل', 'Enabled') }}</label>
+  <div class="sch-foot"><button>{{ L('حفظ', 'Save') }}</button><button type="button" class="ghost" data-close>{{ L('إلغاء', 'Cancel') }}</button></div>
+</form></dialog>
+
+{# ── temporary schedule dialog ── #}
+<dialog id="cal-dlg" class="sch-dlg"><form method="post" action="{{ url_for('admin.calendar_save') }}">
+  <input type="hidden" name="next" value="/admin/schedule#special"><input type="hidden" name="id" value="">
+  <h2 data-title data-add-t="{{ L('جدول لعدة أيام', 'Schedule for several days') }}" data-edit-t="{{ L('تعديل الجدول المؤقت', 'Edit the temporary schedule') }}">{{ L('جدول لعدة أيام', 'Schedule for several days') }}</h2>
+  <div class="row">
+    <div><label for="c-name">{{ L('الاسم', 'Name') }}</label><input id="c-name" type="text" name="name" required placeholder="{{ L('مثال: دوام رمضان', 'Example: Ramadan hours') }}"></div>
+  </div>
+  <div class="row">
+    <div><label for="c-from">{{ L('من تاريخ', 'From') }}</label><input id="c-from" type="date" name="from" required></div>
+    <div><label for="c-to">{{ L('إلى تاريخ', 'To') }}</label><input id="c-to" type="date" name="to" required></div>
+  </div>
+  <label for="c-prog">{{ L('برنامج الجرس', 'Bell program') }}</label>
+  <select id="c-prog" name="program" required>
+    <option value="">{{ L('— اختر —', '— Choose —') }}</option>
+    <option value="keep">{{ L('البرنامج المعتاد (مع تعطيل حصص فقط)', 'Usual program (only switch periods off)') }}</option>
+    <option value="{{ off }}">{{ L('بلا جرس (عطلة أو توقف)', 'No bell (holiday or pause)') }}</option>
+    {% for p in progs %}<option value="{{ p.id }}">{{ L(p.name, p.title_en) }}</option>{% endfor %}
+  </select>
+  <div class="row"><div><label for="c-off">{{ L('حصص معطّلة (اختياري)', 'Periods switched off (optional)') }}</label><input id="c-off" type="text" name="off_periods" dir="ltr" placeholder="{{ L('أرقام الحصص مثل: 4, 5', 'Period numbers, e.g. 4, 5') }}"></div>
+    <div class="shrink"><label class="sch-days" style="margin-top:26px"><input type="checkbox" name="off_breaks" value="1"> {{ L('تعطيل الاستراحات أيضاً', 'Also switch breaks off') }}</label></div></div>
+  <div class="sch-days"><b class="small">{{ L('الصفوف:', 'Grades:') }}</b>
+    <label><input type="radio" name="scope" value="all" checked> {{ L('كل الصفوف', 'All grades') }}</label>
+    <label><input type="radio" name="scope" value="chosen"> {{ L('صفوف محددة', 'Chosen grades') }}</label></div>
+  <div data-grades class="hide">
+    {% for st in stages %}{% if st.grades %}<div class="sch-days"><b><bdi>{{ L(st.name_ar, st.name_en or st.name_ar) }}</bdi></b>
+      {% for g in st.grades %}<label><input type="checkbox" name="grades" value="{{ g.id }}"> <bdi>{{ L(g.name_ar, g.name_en or g.name_ar) }}</bdi></label>{% endfor %}</div>{% endif %}{% endfor %}
+  </div>
+  <div class="sch-foot"><button>{{ L('حفظ', 'Save') }}</button><button type="button" class="ghost" data-close>{{ L('إلغاء', 'Cancel') }}</button></div>
+</form></dialog>
+
+{# ── day off dialog ── #}
+<dialog id="off-dlg" class="sch-dlg"><form method="post" action="{{ url_for('central.off_save') }}" data-add="{{ url_for('central.off_save') }}" data-save="{{ url_for('central.off_save', eid='__ID__') }}">
+  <input type="hidden" name="next" value="/admin/schedule#offs"><input type="hidden" name="kind" value="range"><input type="hidden" name="repeat" value="none">
+  <input type="hidden" name="enabled" value="1"><input type="hidden" name="all_devices" value="1">
+  <h2 data-title data-add-t="{{ L('عطلة / بلا جرس', 'Day off / no bell') }}" data-edit-t="{{ L('تعديل العطلة', 'Edit the day off') }}">{{ L('عطلة / بلا جرس', 'Day off / no bell') }}</h2>
+  <div class="row"><div><label for="o-name">{{ L('السبب', 'Reason') }}</label><input id="o-name" type="text" name="name" maxlength="80" required placeholder="{{ L('مثال: رحلة مدرسية', 'Example: School trip') }}"></div></div>
+  <div class="row">
+    <div><label for="o-from">{{ L('من تاريخ', 'From') }}</label><input id="o-from" type="date" name="from" required></div>
+    <div><label for="o-to">{{ L('إلى تاريخ', 'To') }}</label><input id="o-to" type="date" name="to"></div>
+  </div>
+  <p class="small muted">{{ L('لتكرار العطلة كل شهر أو سنة، أو لاختيار أيام متفرقة، استعمل', 'To repeat a day off every month or year, or to pick separate days, use') }} <a href="{{ url_for('central.page') }}#off-tab">{{ L('روزنامة إيقاف الجرس', 'Days Without the Bell') }}</a>.</p>
+  <div class="sch-foot"><button>{{ L('حفظ', 'Save') }}</button><button type="button" class="ghost" data-close>{{ L('إلغاء', 'Cancel') }}</button></div>
+</form></dialog>
+
+<script src="{{ asset('js/schedule.js') }}" defer></script>
+{% endblock %}

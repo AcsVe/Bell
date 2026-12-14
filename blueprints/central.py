@@ -5,7 +5,7 @@ from datetime import date, datetime, timedelta
 from flask import (Blueprint, flash, jsonify, redirect, render_template, request, session, url_for)
 
 import central
-from blueprints.admin import _msg, _save_upload, login_required
+from blueprints.admin import _msg, _save_upload, login_required, safe_next
 from models import db, MediaFile
 from services import WEEK_ORDER, weekday_names
 
@@ -334,7 +334,7 @@ def custom_add():
         central.save_custom_rings(items)
         db.session.commit()
         flash(_msg(f'أُضيف «{c["name"]}» الساعة {c["t"]}', f'Added “{c["name"]}” at {c["t"]}'), 'ok')
-    return redirect(url_for('central.page') + '#custom-tab')
+    return redirect(safe_next(url_for('central.page') + '#custom-tab'))
 
 
 @central_bp.route('/admin/central/custom/<cid>/save', methods=['POST'])
@@ -352,7 +352,7 @@ def custom_save(cid):
                 db.session.commit()
                 flash(_msg('حُفظ', 'Saved'), 'ok')
             break
-    return redirect(url_for('central.page') + '#custom-tab')
+    return redirect(safe_next(url_for('central.page') + '#custom-tab'))
 
 
 @central_bp.route('/admin/central/custom/<cid>/delete', methods=['POST'])
@@ -360,7 +360,31 @@ def custom_save(cid):
 def custom_delete(cid):
     central.save_custom_rings([c for c in central.custom_rings() if c.get('id') != cid])
     db.session.commit()
-    return redirect(url_for('central.page') + '#custom-tab')
+    return redirect(safe_next(url_for('central.page') + '#custom-tab'))
+
+
+@central_bp.route('/admin/central/custom/bulk', methods=['POST'])
+@login_required
+def custom_bulk():
+    act = request.form.get('action')
+    ids = set(request.form.getlist('ids'))
+    items = central.custom_rings()
+    n = 0
+    if act == 'delete':
+        left = [x for x in items if x.get('id') not in ids]
+        n, items = len(items) - len(left), left
+    elif act in ('enable', 'disable'):
+        for x in items:
+            if x.get('id') in ids:
+                x['enabled'] = act == 'enable'
+                n += 1
+    else:
+        return redirect(safe_next(url_for('central.page') + '#custom-tab'))
+    central.save_custom_rings(items)
+    db.session.commit()
+    verb = {'delete': ('حُذف', 'Deleted'), 'enable': ('فُعِّل', 'Enabled'), 'disable': ('عُطِّل', 'Disabled')}[act]
+    flash(_msg(f'{verb[0]}: {n}', f'{verb[1]}: {n}'), 'ok')
+    return redirect(safe_next(url_for('central.page') + '#custom-tab'))
 
 
 # ── calendar of days without the bell ──────────────────────────────────────
@@ -409,7 +433,7 @@ def off_save(eid=None):
     idx = next((i for i, x in enumerate(items) if x.get('id') == eid), None) if eid else None
     if eid and idx is None:
         flash(_msg('الحدث غير موجود', 'Event not found'), 'error')
-        return redirect(url_for('central.page') + '#off-tab')
+        return redirect(safe_next(url_for('central.page') + '#off-tab'))
     e, err = _off_from_form(items[idx] if idx is not None else None)
     if err:
         flash(err, 'error')
@@ -424,7 +448,7 @@ def off_save(eid=None):
         n = len(central.off_dates('*', events=[e]))
         flash(_msg(f'حُفظ «{e["name"]}» — {n} يوماً بلا جرس خلال السنة القادمة',
                    f'Saved “{e["name"]}” — {n} days without the bell in the coming year'), 'ok')
-    return redirect(url_for('central.page') + '#off-tab')
+    return redirect(safe_next(url_for('central.page') + '#off-tab'))
 
 
 @central_bp.route('/admin/central/off/bulk', methods=['POST'])
@@ -444,12 +468,12 @@ def off_bulk():
                 x['enabled'] = act == 'enable'
                 n += 1
     else:
-        return redirect(url_for('central.page') + '#off-tab')
+        return redirect(safe_next(url_for('central.page') + '#off-tab'))
     central.save_off_events(items)
     db.session.commit()
     verb = {'delete': ('حُذف', 'Deleted'), 'enable': ('فُعِّل', 'Enabled'), 'disable': ('عُطِّل', 'Disabled')}[act]
     flash(_msg(f'{verb[0]}: {n}', f'{verb[1]}: {n}'), 'ok')
-    return redirect(url_for('central.page') + '#off-tab')
+    return redirect(safe_next(url_for('central.page') + '#off-tab'))
 
 
 # ── bell DEVICE (ESP32 box): flashing page + Bluetooth programming ──────────

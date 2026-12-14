@@ -29,6 +29,14 @@ def login_required(f):
 from i18n import err_text  # noqa: E402
 
 
+def safe_next(default):
+    """العودة إلى صفحة «الجدول» إذا جاء الطلب منها (مسار داخلي فقط، لا روابط خارجية)."""
+    nxt = request.form.get('next') or ''
+    if nxt.startswith('/admin/schedule') and '//' not in nxt and '\\' not in nxt:
+        return nxt
+    return default
+
+
 def _msg(ar, en):
     return en if session.get('lang') == 'en' else ar
 
@@ -1372,7 +1380,7 @@ def calendar_save():
         ids = {int(i) for i in request.form.getlist('grades') if i.isdigit()}
         grades = sorted(g.id for g in Grade.query.filter(Grade.id.in_(ids)).all()) if ids else []
     eid = request.form.get('id', '')
-    back = url_for('admin.calendar_page') + (f'?edit={eid}' if eid else '')
+    back = safe_next(url_for('admin.calendar_page') + (f'?edit={eid}' if eid else ''))
     if not name or not d1 or not d2 or not valid_prog:
         flash(_msg('أكمل الاسم والتاريخين والبرنامج', 'Fill in the name, both dates and the program'), 'error')
         return redirect(back)
@@ -1398,7 +1406,7 @@ def calendar_save():
         items.append(entry)
     bell_calendar.save(items)
     flash(_msg('تم حفظ الفترة في التقويم', 'Saved to the calendar'), 'ok')
-    return redirect(url_for('admin.calendar_page'))
+    return redirect(safe_next(url_for('admin.calendar_page')))
 
 
 @admin_bp.route('/calendar/bulk', methods=['POST'])
@@ -1410,7 +1418,7 @@ def calendar_bulk():
     chosen = [e for e in items if e['id'] in ids]
     if not chosen or action not in ('enable', 'disable', 'delete'):
         flash(_msg('لم يُحدَّد شيء', 'Nothing selected'), 'error')
-        return redirect(url_for('admin.calendar_page'))
+        return redirect(safe_next(url_for('admin.calendar_page')))
     if action == 'delete':
         items = [e for e in items if e['id'] not in ids]
     else:
@@ -1419,4 +1427,4 @@ def calendar_bulk():
     bell_calendar.save(items)
     ar, en = BULK_DONE[{'enable': 'activate', 'disable': 'deactivate', 'delete': 'delete'}[action]]
     flash(_msg(ar.format(n=len(chosen)), en.format(n=len(chosen))), 'ok')
-    return redirect(url_for('admin.calendar_page'))
+    return redirect(safe_next(url_for('admin.calendar_page')))

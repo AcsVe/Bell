@@ -104,9 +104,11 @@ def create_app(test_config=None):
     from blueprints.admin import admin_bp
     from blueprints.client import client_bp
     from blueprints.central import central_bp
+    from blueprints.schedule import schedule_bp
     app.register_blueprint(admin_bp)
     app.register_blueprint(client_bp)
     app.register_blueprint(central_bp)
+    app.register_blueprint(schedule_bp)
     if os.environ.get('BELL_EDITION') == 'desktop':          # نسخة سطح المكتب (winapp/bell_desktop.py): صفحة الترخيص
         from blueprints.desktop import desktop_bp
         app.register_blueprint(desktop_bp)

@@ -29,6 +29,7 @@ window.normText = (v) => String(v || '').toLowerCase()
   </a>
   <nav class="side-nav">
     <div class="nav-group">{{ L('الجرس اليومي', 'Daily bell') }}</div>
+    {{ item('schedule.page', ['schedule.page'], 'fa-table-list', 'الجدول', 'Schedule') }}
     {{ item('admin.dashboard', ['admin.dashboard','admin.stage_view','admin.grade_view','admin.section_view'], 'fa-house', 'المراحل والصفوف', 'Stages & Grades') }}
     {{ item('central.page', ['central.page','central.device_page'], 'fa-bullhorn', 'الجرس المركزي', 'Central Bell') }}
     <div class="nav-group">{{ L('البرامج والقوائم', 'Programs & lists') }}</div>
