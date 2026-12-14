@@ -422,3 +422,15 @@ tr.selected td{background:#eef5ff}
 .auth-lang .lang-switch{font-size:.84rem}
 .pt span{font-size:13px}
 a.chip{color:var(--primary-dark,#0847B0)}
+
+/* ── صفحة «الجدول» ── */
+.sch-bar{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 14px}
+.sch-now{background:#fff1dc;color:#7a4300;border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:.9rem}
+.chip.sch-on{background:#dcfce7;color:#14532d}
+.sch-dlg{border:0;border-radius:16px;padding:0;width:min(560px,94vw);max-height:92vh;background:var(--card);color:var(--text);box-shadow:var(--shadow-lg)}
+.sch-dlg::backdrop{background:rgba(15,42,82,.45)}
+.sch-dlg form{padding:18px;margin:0}.sch-dlg h2{margin:0 0 10px;font-size:1.15rem}
+.sch-days{display:flex;gap:4px 14px;flex-wrap:wrap;align-items:center;margin-top:8px;font-weight:normal}
+.sch-days label{display:flex;gap:5px;align-items:center;font-weight:normal}
+.sch-foot{display:flex;gap:10px;margin-top:16px}
+.sch-dlg .hide{display:none}
