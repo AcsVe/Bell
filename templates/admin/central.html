@@ -16,6 +16,26 @@
 <p class="hint">{{ L('جرس للمدرسة كلها عبر السمّاعات، مستقل عن التطبيقات ورموز المعلمين. يرنّ عند بداية كل حصة وكل استراحة، ولكل توقيت (برنامج جرس أو مرحلة) ثلاث نغمات: للحصة وللاستراحة ولنهاية الدوام (اختيارية)، ولكل منها تكرار من مرة إلى 5 مرات، فيميّز الطلاب جرسهم. تحفظ أجهزة الجرس الجدول والنغمات، وترنّ حتى إن انقطع الإنترنت أو توقف الخادم.',
   'A school-wide bell through the office speakers, independent of the apps and the teacher codes. It rings at the start of every period and every break; each timing (bell program or stage) has three tones — period, break and end of day (optional) — each can repeat 1 to 5 times, so students recognise their bell. The office player keeps the schedule and tones and rings even without internet or with the server down.') }}</p>
 
+<form method="post" action="{{ url_for('central.quick') }}" class="card" id="quick-card">
+  <h2 style="margin:0 0 8px;font-size:17px"><i class="fa-solid fa-power-off" aria-hidden="true"></i> {{ L('تشغيل وإيقاف الجرس', 'Bell On / Off') }}</h2>
+  <label style="display:flex;gap:8px;align-items:center;font-weight:700;font-size:16px">
+    <input type="checkbox" name="enabled" value="1" {{ 'checked' if cfg.enabled }}> {{ L('الجرس يعمل (المفتاح العام: إذا أُوقف لا يرنّ شيء)', 'Bell is on (master switch: when off, nothing rings)') }}</label>
+  {% if groups %}
+  <div class="small muted" style="margin:8px 0 4px">{{ L('الصفوف التي يرنّ لها الجرس:', 'Grades the bell rings for:') }}</div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px">
+    {% for g in groups %}<label style="display:flex;gap:6px;align-items:center;font-weight:normal">
+      <input type="checkbox" name="on__{{ g.key }}" value="1" data-quick-g {{ 'checked' if g.key not in cfg.off_groups }}> <bdi>{{ L(g.ar, g.en) }}</bdi></label>{% endfor %}
+  </div>
+  {% endif %}
+  <div class="row" style="margin-top:10px;gap:8px;align-items:center;flex-wrap:wrap">
+    <button class="btn" type="submit">{{ L('حفظ', 'Save') }}</button>
+    <button class="btn secondary" type="button" data-quick-all="1">{{ L('تشغيل كل الصفوف', 'All grades on') }}</button>
+    <button class="btn secondary" type="button" data-quick-all="0">{{ L('إيقاف كل الصفوف', 'All grades off') }}</button>
+    <span class="small muted">{{ L('الرنّات المخصصة بالوقت لا تتأثر بمفاتيح الصفوف، وتتوقف بالمفتاح العام فقط.', 'Custom timed rings ignore the grade switches and stop only with the master switch.') }}</span>
+  </div>
+</form>
+<script src="{{ url_for('static', filename='js/central_quick.js') }}" defer></script>
+
 <nav class="tabbar" data-tabs>
   <a href="#ring-tab" data-tab="ring-tab"><i class="fa-solid fa-bell" aria-hidden="true"></i> {{ L('النغمات لكل توقيت', 'Tones per Timing') }}<span class="count">{{ groups|length }}</span></a>
   <a href="#off-tab" data-tab="off-tab"><i class="fa-solid fa-calendar-xmark" aria-hidden="true"></i> {{ L('روزنامة إيقاف الجرس', 'Days Without the Bell') }}<span class="count">{{ off_events|length }}</span></a>

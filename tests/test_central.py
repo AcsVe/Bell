@@ -634,3 +634,18 @@ def test_custom_ring_saved_before_the_repeat_option_still_renders(admin, app):
     with app.app_context():
         wk = central.week_rings()
         assert any(rg['tone'] == 'kids-1' for day in wk.values() for slot in day for rg in slot['rings'])
+
+
+def test_quick_on_off_card(admin, app):
+    _seed(admin, app)
+    import central
+    with app.app_context():
+        keys = [g['key'] for g in central.groups()]
+    admin.post('/admin/central/quick', data={'enabled': '1', f'on__{keys[0]}': '1'})
+    with app.app_context():
+        cfg = central.config()
+        assert cfg['enabled'] and cfg['off_groups'] == sorted(keys[1:])
+    admin.post('/admin/central/quick', data={})
+    with app.app_context():
+        assert not central.config()['enabled']
+    assert 'quick-card' in admin.get('/admin/central').get_data(as_text=True)

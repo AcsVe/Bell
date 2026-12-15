@@ -117,6 +117,20 @@ def save():
     return redirect(url_for('central.page'))
 
 
+@central_bp.route('/admin/central/quick', methods=['POST'])
+@login_required
+def quick():
+    """The simple on/off card at the top of the page: the master switch and one switch per grade group."""
+    cfg = central.config()
+    cfg['enabled'] = bool(request.form.get('enabled'))
+    cfg['off_groups'] = sorted(g['key'] for g in central.groups() if not request.form.get('on__' + g['key']))
+    central.save_config(cfg)
+    db.session.commit()
+    flash(_msg('حُفظ. يصل التغيير إلى أجهزة الجرس خلال 15 ثانية',
+               'Saved — the bell devices pick it up within 15 seconds'), 'ok')
+    return redirect(safe_next(url_for('central.page')))
+
+
 @central_bp.route('/admin/central/key', methods=['POST'])
 @login_required
 def key():
