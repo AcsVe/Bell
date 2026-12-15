@@ -649,3 +649,17 @@ def test_quick_on_off_card(admin, app):
     with app.app_context():
         assert not central.config()['enabled']
     assert 'quick-card' in admin.get('/admin/central').get_data(as_text=True)
+
+
+def test_ring_tied_to_a_deleted_device_still_plays(admin, app):
+    import central
+    from models import db
+    with app.app_context():
+        pid, key = central.add_player('This PC')
+        db.session.commit()
+        central.save_custom_rings([
+            {'id': 'o1', 'name': 'orphan', 't': '08:30', 'days': [0], 'tone': 'air-1', 'enabled': True, 'devices': ['p99']},
+            {'id': 'o2', 'name': 'mine', 't': '09:30', 'days': [0], 'tone': 'air-1', 'enabled': True, 'devices': [pid]}])
+        db.session.commit()
+        slots = [s['t'] for s in central.player_payload(pid)['days']['0']]
+        assert slots == ['08:30', '09:30']
