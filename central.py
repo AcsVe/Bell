@@ -482,10 +482,13 @@ def week_rings(cfg=None, only=None, pid='*', include_custom=True):
                 add_end(wd, day, f'stage:{st.id}', st.name_ar)
     # custom rings (pid '*' = the admin view: every device)
     valid = set(all_tone_keys())
+    known = set(players())
     for c in (custom_rings() if include_custom else []):
         if not c.get('enabled', True) or c.get('tone') not in valid:
             continue
         devs = c.get('devices')
+        if devs is not None and not (set(devs) & known):
+            devs = None         # a ring tied only to deleted devices (a reinstall) plays on every device, not nowhere
         if pid != '*' and devs is not None and pid not in devs:
             continue
         for wd in c.get('days') or []:
